@@ -22,6 +22,8 @@ const portfolio: PortfolioItem[] = [
   { label: "DayPilot", href: "https://getjoe.io", external: true },
   { label: "Palace Picks", href: "https://palacepicks.com", external: true },
   { label: "PA Iron Report", href: "https://paironreport.com", external: true },
+  // The local website side, by name since 2026-11-27 (it was kept anonymous before).
+  { label: "814 Builds", href: "https://814builds.com", external: true },
 ];
 
 function PortfolioMark() {

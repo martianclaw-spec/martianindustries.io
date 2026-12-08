@@ -1,11 +1,14 @@
 import { NextResponse } from "next/server";
-import { Resend } from "resend";
+import { coreReady, emailLead, leadToBrain } from "@/lib/martian";
 
-// Use the Node.js runtime so the Resend SDK runs identically in dev and prod.
+// Use the Node.js runtime so the email call runs identically in dev and prod.
 export const runtime = "nodejs";
-// Always handle dynamically; never cache form submissions.
 export const dynamic = "force-dynamic";
 
+/**
+ * The contact form ("Start a project"). Each request is emailed to Matthew through Martian Core's own email
+ * (lib/martian.ts; it was Resend until 2026-12-08) and also sent to Martian Brain, which puts it on his Telegram.
+ */
 type AuditPayload = {
   name?: unknown;
   email?: unknown;
@@ -14,45 +17,19 @@ type AuditPayload = {
   message?: unknown;
 };
 
-// Set RESEND_TO_EMAIL in the environment to control where audit submissions
-// land. Defaults to hello@martianindustries.io.
-//
-// IMPORTANT: while Resend is running in sandbox mode (i.e. RESEND_FROM_EMAIL
-// is not set and the FROM address is onboarding@resend.dev), Resend will
-// ONLY deliver mail to the email address that owns your Resend account.
-// If your Resend account is on martianclaw@gmail.com, set
-//   RESEND_TO_EMAIL=martianclaw@gmail.com
-// in Vercel so submissions actually get delivered. Once you verify your
-// domain in Resend and set RESEND_FROM_EMAIL to something on that domain,
-// you can point RESEND_TO_EMAIL back at hello@martianindustries.io (or any
-// other real inbox).
-const RECIPIENT = process.env.RESEND_TO_EMAIL ?? "hello@martianindustries.io";
-
-// Resend requires `from` to use a verified sending domain. Once
-// martianindustries.io is verified in Resend (Domains tab, add SPF/DKIM
-// records to Porkbun), set RESEND_FROM_EMAIL in the environment to
-// something like:  Martian Industries <audit@martianindustries.io>
-// Until then, fall back to Resend's shared sandbox sender.
-const FROM_FALLBACK = "Martian Industries Audit <onboarding@resend.dev>";
+const FAILED = "Could not send your request. Please try again, or email hello@martianindustries.io directly.";
 
 export async function POST(request: Request) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error("RESEND_API_KEY is not configured.");
-    return NextResponse.json(
-      { error: "Email service is not configured. Try again later." },
-      { status: 500 },
-    );
+  if (!coreReady()) {
+    console.error("[audit] CORE_URL, CORE_PROJECT_ID or CORE_SERVICE_TOKEN is not configured.");
+    return NextResponse.json({ error: "Email service is not configured. Try again later." }, { status: 500 });
   }
 
   let body: AuditPayload;
   try {
     body = (await request.json()) as AuditPayload;
   } catch {
-    return NextResponse.json(
-      { error: "Invalid request body." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
   const name = asString(body.name);
@@ -62,52 +39,24 @@ export async function POST(request: Request) {
   const message = asString(body.message);
 
   if (!name || !email || !message) {
-    return NextResponse.json(
-      { error: "Name, email, and message are required." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Name, email, and message are required." }, { status: 400 });
   }
-
   if (!isLikelyEmail(email)) {
-    return NextResponse.json(
-      { error: "That email address does not look valid." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "That email address does not look valid." }, { status: 400 });
   }
-
   // Reject absurdly long input to keep payloads reasonable.
   if (name.length > 200 || email.length > 200 || message.length > 5000) {
-    return NextResponse.json(
-      { error: "Submission is too long." },
-      { status: 413 },
-    );
+    return NextResponse.json({ error: "Submission is too long." }, { status: 413 });
   }
 
-  // The same request also goes to Martian Brain (BRAIN_LEAD_URL), which posts it to
-  // Matt's Telegram at once with a drafted reply and a call-back task. Best effort:
-  // the visitor's answer still depends on the email going out.
-  const brain = process.env.BRAIN_LEAD_URL;
-  const toBrain = brain
-    ? fetch(brain, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          name,
-          email,
-          page: "Audit request",
-          message: [company && `Company: ${company}`, budget && `Budget: ${budget}`, message].filter(Boolean).join("\n"),
-        }),
-        signal: AbortSignal.timeout(8000),
-      })
-        .then((r) => (r.ok ? undefined : console.error("[audit] brain refused", r.status)))
-        .catch((e) => console.error("[audit] brain unreachable", e instanceof Error ? e.message : e))
-    : Promise.resolve();
-
-  const resend = new Resend(apiKey);
-  const from = process.env.RESEND_FROM_EMAIL || FROM_FALLBACK;
+  const toBrain = leadToBrain({
+    name,
+    email,
+    page: "Audit request",
+    message: [company && `Company: ${company}`, budget && `Budget: ${budget}`, message].filter(Boolean).join("\n"),
+  });
 
   const subject = `Project inquiry: ${name}${company ? ` (${company})` : ""}`;
-
   const text = [
     `New audit request from ${name}`,
     "",
@@ -119,7 +68,6 @@ export async function POST(request: Request) {
     "Message:",
     message,
   ].join("\n");
-
   const html = `
     <div style="font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;color:#111;line-height:1.5;">
       <h2 style="margin:0 0 16px;font-size:18px;">New audit request</h2>
@@ -137,63 +85,13 @@ export async function POST(request: Request) {
   `;
 
   try {
-    const { error } = await resend.emails.send({
-      from,
-      to: RECIPIENT,
-      replyTo: email,
-      subject,
-      text,
-      html,
-    });
+    await emailLead({ subject, text, html, replyTo: email });
     await toBrain;
-
-    if (error) {
-      // Full error detail to Vercel logs so it's easy to diagnose from
-      // the Deployments → Logs tab.
-      console.error(
-        "Resend send error:",
-        JSON.stringify(error, null, 2),
-        "  from:",
-        from,
-        "  to:",
-        RECIPIENT,
-      );
-      const errString = JSON.stringify(error).toLowerCase();
-      if (
-        errString.includes("sandbox") ||
-        errString.includes("verify") ||
-        errString.includes("verified") ||
-        errString.includes("only send") ||
-        errString.includes("domain")
-      ) {
-        console.error(
-          "[audit-hint] Resend appears to be blocking due to sandbox / " +
-            "domain verification. Either verify your sending domain in " +
-            "Resend's Domains tab and set RESEND_FROM_EMAIL to an address " +
-            "on that domain, OR set RESEND_TO_EMAIL to the address that " +
-            "owns your Resend account (sandbox mode only delivers there).",
-        );
-      }
-      return NextResponse.json(
-        {
-          error:
-            "Could not send your request. Please try again, or email hello@martianindustries.io directly.",
-        },
-        { status: 502 },
-      );
-    }
-
     return NextResponse.json({ ok: true });
   } catch (err) {
     await toBrain;
-    console.error("Audit route exception:", err);
-    return NextResponse.json(
-      {
-        error:
-          "Could not send your request. Please try again, or email hello@martianindustries.io directly.",
-      },
-      { status: 500 },
-    );
+    console.error("[audit] Core email failed:", err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: FAILED }, { status: 502 });
   }
 }
 
@@ -208,10 +106,5 @@ function isLikelyEmail(value: string): boolean {
 }
 
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }

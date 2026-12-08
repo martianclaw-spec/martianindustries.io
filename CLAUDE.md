@@ -107,7 +107,7 @@ affect layout. Parents need `relative overflow-hidden`.
 ## Lead capture
 
 Two entry points, one delivery path. Both post to `app/api/audit/route.ts`,
-which sends through Resend. Do not add a second delivery path.
+which emails Matthew through Martian Core's own email (lib/martian.ts; Resend until 2026-12-08) and posts the lead to Martian Brain. Guard enquiries from /guard go through app/api/waitlist and the same lib/martian.ts. Do not add a second delivery path.
 
 - Contact form fields are `name`, `email`, `company`, `budget`, `message`.
   They were renamed from `venue`/`bays`; do not reintroduce the old names.
@@ -125,15 +125,14 @@ which sends through Resend. Do not add a second delivery path.
 
 | Name | Purpose |
 |---|---|
-| `RESEND_API_KEY` | Sending contact and chat leads |
-| `RESEND_FROM_EMAIL` | `Martian Industries <audit@martianindustries.io>` |
-| `RESEND_TO_EMAIL` | Where leads land |
+| `CORE_URL`, `CORE_PROJECT_ID`, `CORE_SERVICE_TOKEN` | Martian Core: the waitlist table and all form email (project "Core waitlist") |
+| `LEADS_TO_EMAIL` | Where leads land. Optional; falls back to `RESEND_TO_EMAIL`, then hello@ |
+| `BRAIN_LEAD_URL` | Posts each lead to Matthew's Telegram through Martian Brain |
 | `ANTHROPIC_API_KEY` | Chat assistant. Optional; absent means fallback mode |
 
 Mail runs on Google Workspace. MX points at `smtp.google.com`, and
-`hello@` is an alias on the `matthew@` mailbox. The Resend domain is verified,
-which is why the form can send from the real domain rather than a sandbox
-address.
+`hello@` is an alias on the `matthew@` mailbox. martianindustries.io is a verified sending domain in Martian Core, which is
+how the forms send from the real domain.
 
 ---
 

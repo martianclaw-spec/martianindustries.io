@@ -10,7 +10,7 @@ type Msg = { role: "user" | "assistant"; content: string };
  *
  * The conversation is the qualifying step and the email field is the
  * conversion, so the field only appears once there is something worth
- * following up on. Captured leads go through the same Resend route as the
+ * following up on. Captured leads go through the same Core email route as the
  * contact form, transcript attached, rather than a second delivery path that
  * could rot independently.
  */

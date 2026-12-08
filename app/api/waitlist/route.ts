@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Resend } from "resend";
 
 /**
  * The Martian Core waitlist (martianindustries.io/core). Each sign-up is kept in
@@ -15,6 +16,27 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INTERESTS = new Set(["core", "brain", "both", "guard"]);
 
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/**
+ * A Guard enquiry is a sales lead, not a waitlist place, so it is also emailed to Matthew straight away through the
+ * same Resend setup as the contact form (RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_TO_EMAIL). Best effort: a mail
+ * failure is logged and the visitor still gets their thank-you, because the row is kept in Core either way.
+ */
+async function tellMatthew(lead: { email: string; name: string; business: string; page: string }) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return console.error("[waitlist] RESEND_API_KEY missing; Guard lead kept in Core only", lead.email);
+  try {
+    await new Resend(key).emails.send({
+      from: process.env.RESEND_FROM_EMAIL || "Martian Industries <onboarding@resend.dev>",
+      to: process.env.RESEND_TO_EMAIL ?? "hello@martianindustries.io",
+      replyTo: lead.email,
+      subject: `Martian Guard enquiry: ${lead.name || lead.email}`,
+      text: [`Someone asked about Martian Guard on ${lead.page}.`, "", `Email: ${lead.email}`, `Name: ${lead.name || "(not given)"}`, `Their business: ${lead.business || "(not given)"}`, "", "Reply to this email to answer them."].join("\n"),
+    });
+  } catch (e) {
+    console.error("[waitlist] couldn't email a Guard lead", e instanceof Error ? e.message : e);
+  }
+}
 
 async function core<T>(path: string, body: unknown): Promise<T> {
   const base = (process.env.CORE_URL ?? "").replace(/\/+$/, "");
@@ -44,13 +66,18 @@ export async function POST(req: Request) {
   }
 
   try {
+    const lead = { email, name: str(body.name, 120), business: str(body.building, 600), page: str(body.page, 200) || "/guard" };
     const have = await core<{ rows: unknown[] }>("/db/query", { projectId, table: "waitlist", where: { email }, limit: 1 });
-    if (have.rows.length) return NextResponse.json({ ok: true, already: true });
+    if (have.rows.length) {
+      if (interest === "guard") await tellMatthew(lead);
+      return NextResponse.json({ ok: true, already: true });
+    }
     await core("/db/insert", {
       projectId,
       table: "waitlist",
       values: { email, name: str(body.name, 120) || null, building: str(body.building, 600) || null, interest, page: str(body.page, 200) || "/core" },
     });
+    if (interest === "guard") await tellMatthew(lead);
     return NextResponse.json({ ok: true });
   } catch (e) {
     console.error("[waitlist] couldn't keep a sign-up", e instanceof Error ? e.message : e);

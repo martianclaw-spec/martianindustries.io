@@ -10,11 +10,11 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = {
   title: "Martian Guard: your business, watched and protected",
   description:
-    "Martian Guard watches your website, your inbox and your office computers. It stops the common attacks on its own, holds suspicious payment requests for you to check, and tells you plainly when something needs you.",
+    "Martian Guard watches your website, your inbox and your office computers. It stops the common attacks on its own, holds suspicious payment requests for you to check, and tells you plainly when something needs you. $25 a month, no setup fee, set up in person or remotely.",
   alternates: { canonical: "/guard" },
   openGraph: {
     title: "Martian Guard: your business, watched and protected",
-    description: "Three lines of defence around a small business, with the owner in the middle. Set up in person.",
+    description: "Three lines of defence around a small business, with the owner in the middle. $25 a month, set up in person or remotely.",
     url: `${SITE_URL}/guard`,
     type: "website",
   },
@@ -24,6 +24,27 @@ const promises = [
   { title: "It only reads your computers", body: "The checkup reads settings. It never sees your screen, files, browsing or keystrokes, and it changes nothing on its own." },
   { title: "It never moves money", body: "A payment check holds and warns. Paying, or not paying, stays with you." },
   { title: "Your data stays yours", body: "Used to protect you and nothing else. Never sold, never used for ads, never used to train AI." },
+];
+
+const ways = [
+  {
+    where: "Hollidaysburg, Tyrone, Altoona and around",
+    title: "814 Builds comes to you",
+    steps: [
+      "Tell us about your business below, or call (814) 215-7925.",
+      "We visit, put Guard on each Windows computer and connect your email and domain.",
+      "You get the alerts on your phone from that day, and a local person to call.",
+    ],
+  },
+  {
+    where: "Anywhere else",
+    title: "We set it up with you on a call",
+    steps: [
+      "Tell us about your business below and we'll book a time.",
+      "On a video call you paste one line on each Windows computer, and we connect your email and domain together.",
+      "The alerts start that day. Questions go to a person by email.",
+    ],
+  },
 ];
 
 const faqs: FAQItem[] = [
@@ -45,11 +66,11 @@ const faqs: FAQItem[] = [
   },
   {
     q: "Who sets it up?",
-    a: "People, in person. Guard is installed by <a href=\"https://814builds.com\">814 Builds</a>, our local partner, who stays your contact afterwards.",
+    a: "People, not a download link. Around Hollidaysburg, Tyrone and Altoona, <a href=\"https://814builds.com\">814 Builds</a> comes to you and stays your local contact. Anywhere else, we set it up with you on a video call.",
   },
   {
     q: "What does it cost?",
-    a: "We're setting Guard up with a small number of local businesses first and working out the price with them. Tell us about yours below and we'll talk it through.",
+    a: "$25 a month for your business, with no setup fee.",
   },
 ];
 
@@ -102,11 +123,11 @@ export default function GuardPage() {
                 Guard watches your website, your inbox and your office computers. It stops the common attacks on its own, holds suspicious payment requests for you to check, and tells you in plain words when something needs you.
               </p>
               <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 font-mono text-[11px] uppercase tracking-[0.16em] text-ink-dim">
-                <span>Watching all the time</span>
+                <span>$25 a month</span>
                 <span aria-hidden>·</span>
-                <span>Alerts to your phone</span>
+                <span>No setup fee</span>
                 <span aria-hidden>·</span>
-                <span>Set up in person</span>
+                <span>Set up in person or remotely</span>
               </div>
               <a href="#defense" className="mt-8 inline-flex items-center gap-2 text-[15px] text-ink underline decoration-rust/60 underline-offset-[6px] transition-colors hover:decoration-rust">
                 See how it defends
@@ -168,6 +189,31 @@ export default function GuardPage() {
         </Container>
       </section>
 
+      {/* Two ways to start */}
+      <Section id="start-guard" className="border-t border-line">
+        <SectionHeader
+          eyebrow="Getting started"
+          title="Local or anywhere. Same Guard, same price."
+          description="$25 a month for your business, no setup fee. A person sets it up with you either way, then it watches on its own."
+        />
+        <div className="mt-12 grid gap-px border border-line bg-line md:grid-cols-2">
+          {ways.map((w) => (
+            <div key={w.title} className="min-w-0 bg-bg p-6 md:p-8">
+              <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-rust-soft">{w.where}</p>
+              <h3 className="mt-3 text-xl font-semibold text-white">{w.title}</h3>
+              <ol className="mt-5 space-y-3 text-[15px] leading-relaxed text-ink-muted">
+                {w.steps.map((s, i) => (
+                  <li key={s} className="flex gap-3">
+                    <span className="readout w-5 shrink-0 font-mono text-[13px] text-ink-dim">{i + 1}.</span>
+                    <span className="min-w-0">{s}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </div>
+      </Section>
+
       {/* FAQ */}
       <FAQ id="faq" eyebrow="Questions" title="The honest answers." items={faqs} />
 
@@ -175,7 +221,7 @@ export default function GuardPage() {
       <Section id="start" className="border-t border-line">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-balance text-[2rem] font-semibold leading-[1.05] tracking-[-0.04em] text-white md:text-[2.9rem]">Tell us about your business.</h2>
-          <p className="mt-5 text-pretty text-base text-ink-muted md:text-[17px]">We're starting with a few local businesses. Leave your email and a line about yours, and a person will get back to you.</p>
+          <p className="mt-5 text-pretty text-base text-ink-muted md:text-[17px]">Leave your email and a line about yours, wherever you are, and a person will get back to you.</p>
         </div>
         <div className="mx-auto mt-10 max-w-2xl">
           <WaitlistForm id="talk-bottom" product="guard" />

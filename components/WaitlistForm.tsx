@@ -8,10 +8,11 @@ const inputClass =
   "block w-full border border-line bg-bg-panel px-3.5 py-2.5 text-[15px] text-ink placeholder:text-ink-dim transition-colors duration-150 focus:border-rust/70 focus:outline-none focus:ring-2 focus:ring-rust/30";
 
 /** Join the Martian Core waitlist; kept in Martian itself (app/api/waitlist). */
-export function WaitlistForm({ id = "waitlist", compact = false }: { id?: string; compact?: boolean }) {
+export function WaitlistForm({ id = "waitlist", compact = false, product = "core" }: { id?: string; compact?: boolean; product?: "core" | "guard" }) {
+  const guard = product === "guard";
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [interest, setInterest] = useState("core");
+  const [interest, setInterest] = useState<string>(product === "guard" ? "guard" : "core");
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,9 +48,9 @@ export function WaitlistForm({ id = "waitlist", compact = false }: { id?: string
   if (status === "joined" || status === "already") {
     return (
       <div id={id} className="border border-line bg-bg-raised p-6 text-left md:p-8" role="status">
-        <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-rust-soft">{status === "joined" ? "You're on the list" : "Already on the list"}</div>
+        <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-rust-soft">{guard ? "Got it" : status === "joined" ? "You're on the list" : "Already on the list"}</div>
         <p className="mt-3 text-base text-ink">
-          {status === "joined" ? "Thanks. You'll hear from me personally when your spot opens, before anyone else." : "You're already on the list, so there's nothing more to do. You'll hear from me when your spot opens."}
+          {guard ? "Thanks. We'll be in touch personally to talk about your business." : status === "joined" ? "Thanks. You'll hear from me personally when your spot opens, before anyone else." : "You're already on the list, so there's nothing more to do. You'll hear from me when your spot opens."}
         </p>
       </div>
     );
@@ -68,9 +69,10 @@ export function WaitlistForm({ id = "waitlist", compact = false }: { id?: string
         </label>
       </div>
       <label className="mt-4 block">
-        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-dim">What are you building?</span>
-        <input name="building" type="text" placeholder="A booking app, client websites, a SaaS..." className={`mt-2 ${inputClass}`} />
+        <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-dim">{guard ? "Tell us about your business" : "What are you building?"}</span>
+        <input name="building" type="text" placeholder={guard ? "A dental office with 6 computers, a shop, a law firm..." : "A booking app, client websites, a SaaS..."} className={`mt-2 ${inputClass}`} />
       </label>
+      {!guard && (
       <fieldset className="mt-4">
         <legend className="font-mono text-[11px] uppercase tracking-[0.16em] text-ink-dim">I'm interested in</legend>
         <div className="mt-2 flex flex-wrap gap-2">
@@ -91,6 +93,7 @@ export function WaitlistForm({ id = "waitlist", compact = false }: { id?: string
           ))}
         </div>
       </fieldset>
+      )}
       {/* Left empty by people; bots fill it. */}
       <input name="company_website" type="text" tabIndex={-1} autoComplete="off" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       {error ? (
@@ -103,10 +106,10 @@ export function WaitlistForm({ id = "waitlist", compact = false }: { id?: string
         disabled={status === "sending"}
         className="mt-6 inline-flex w-full items-center justify-center gap-2 border border-rust/60 bg-rust px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-rust-soft disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
       >
-        {status === "sending" ? "Joining..." : "Join the waitlist"}
+        {status === "sending" ? (guard ? "Sending..." : "Joining...") : guard ? "Talk to us about Guard" : "Join the waitlist"}
       </button>
       <p className="mt-3 text-xs text-ink-dim">
-        No spam, no sharing. Just one email when your spot opens. <a href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy</a>
+        {guard ? "No spam, no sharing. Just a reply from a person." : "No spam, no sharing. Just one email when your spot opens."} <a href="/privacy" className="underline underline-offset-4 hover:text-ink">Privacy</a>
       </p>
     </form>
   );

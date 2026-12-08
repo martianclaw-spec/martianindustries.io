@@ -5,6 +5,7 @@ const footerLinks = [
   { href: "/work", label: "Work" },
   { href: "/build", label: "Services" },
   { href: "https://platform.martianindustries.io", label: "Martian Core" },
+  { href: "/guard", label: "Martian Guard" },
   { href: "/#process", label: "Process" },
   { href: "/simpull", label: "Sim-Pull" },
   { href: "/simcenter", label: "SimCenter" },
